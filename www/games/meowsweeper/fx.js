@@ -73,6 +73,7 @@ export const SOUNDS = {
   sweep: (at, { ctx, bus }) => noiseBurst(ctx, bus, at, 0.28, { type: 'bandpass', freq: 2200, q: 0.9, gain: 0.09, attack: 0.06, release: 0.2 }),
   chime: (at, { ctx, bus }) => { [1318, 1760, 2093, 1568, 2637].forEach((f, i) => { blip(ctx, bus, at + i * 0.11, f, { dur: 0.9, gain: 0.03 }); blip(ctx, bus, at + i * 0.11, f * 2.76, { dur: 0.3, gain: 0.006 }); }); },
   water: (at, { ctx, bus }) => { for (let i = 0; i < 7; i += 1) { const f = 700 + Math.random() * 700; blip(ctx, bus, at + i * 0.07 + Math.random() * 0.04, f, { to: f * 2.1, dur: 0.07, gain: 0.04 }); } },
+  page: (at, { ctx, bus }) => { noiseBurst(ctx, bus, at, 0.22, { type: 'bandpass', freq: 3200, q: 0.7, gain: 0.05, attack: 0.02, release: 0.16 }); noiseBurst(ctx, bus, at + 0.09, 0.18, { type: 'bandpass', freq: 1800, q: 0.8, gain: 0.03, attack: 0.02, release: 0.14 }); },
   whoosh: (at, { ctx, bus }) => noiseBurst(ctx, bus, at, 0.45, { type: 'bandpass', freq: 900, q: 0.6, gain: 0.08, attack: 0.15, release: 0.28 }),
   flame: (at, { ctx, bus }) => { noiseBurst(ctx, bus, at, 0.5, { freq: 700, gain: 0.06, attack: 0.03, release: 0.4 }); blip(ctx, bus, at + 0.05, 220, { type: 'triangle', dur: 0.4, gain: 0.05, to: 440 }); },
   pop: (at, { ctx, bus }) => { blip(ctx, bus, at, 420, { type: 'sine', dur: 0.12, gain: 0.09, to: 900 }); },

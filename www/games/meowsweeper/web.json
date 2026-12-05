@@ -1,11 +1,27 @@
 {
   "_about": "How Meowsweeper plays on the web (platforms/crazygames). The Android app ignores it.",
   "keys": [
-    { "key": "f", "click": ".ms-tool[data-tool=\"paw\"]" },
-    { "key": "s", "click": ".ms-tool[data-tool=\"sniff\"]" }
+    {
+      "key": "f",
+      "click": ".ms-tool[data-tool=\"paw\"]"
+    },
+    {
+      "key": "s",
+      "click": ".ms-tool[data-tool=\"sniff\"]"
+    }
   ],
   "keysHelp": "Left click opens, right click marks a cat. Keys: F paw, S sniff, P pause.",
   "css": "web.css",
-  "mustBeVisible": [".ms-board", ".ms-tools"],
-  "overrides": []
+  "mustBeVisible": [
+    ".ms-board",
+    ".ms-tools"
+  ],
+  "overrides": [
+    {
+      "why": "PC wording: a mouse marks with a right click, not a long press",
+      "file": "games/meowsweeper/texts-ux.js",
+      "find": "Hold this cushion, or tap Mark and then it, to paw the cat.",
+      "replace": "Right-click this cushion, or click Mark and then it, to paw the cat."
+    }
+  ]
 }

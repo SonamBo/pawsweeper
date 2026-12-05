@@ -301,8 +301,12 @@ export function createManor(host, game) {
     // Always there: the way into decorating (and, through its Rooms button, the manor). A finished room shows 6 / 6.
     const deco = `
       <button class="ms-lobdeco ${can ? 'ready' : ''} ${c === null ? 'done' : ''}" data-lact="decorate">
-        <span>${c !== null && room.cur[pending(r)[0]] >= 0 ? UI.redecorate : UI.decorate}</span><span class="ms-cost-star">${c === null ? `✓ ${OBJS}/${OBJS}` : `${stars()}${c}`}</span>
+        <span>${c !== null && room.cur[pending(r)[0]] >= 0 ? UI.redecorate : UI.decorate}</span><span class="ms-cost-star">${c === null ? `✓ ${OBJS}/${OBJS}` : `<small>${UI.costs}</small>${stars()}${c}`}</span>
       </button>`;
+    // How close the next room is: its 10 levels and its six objects (first time round the manor only).
+    const lvHere = Math.min(ROOM_LEVELS, levelsHere()), obHere = addedCount(newestRoom());
+    const nextLine = r === newestRoom() && state.chap < ROOM_COUNT && !(lvHere >= ROOM_LEVELS && obHere >= OBJS)
+      ? `<span class="ms-nextroom">${esc(fmt(UI.nextRoom, { a: lvHere, A: ROOM_LEVELS, b: obHere, B: OBJS }))}</span>` : '';
     const hero = `
       <div class="ms-herowrap">
         <div class="ms-hero" data-hero-cat>
@@ -310,7 +314,7 @@ export function createManor(host, game) {
           <img class="ms-hero-cu c1" src="${cushion}" alt="" draggable="false">
           <span class="ms-hero-cat">${host.art.cat('sleep', 210, 'ms-hero-img')}</span>
           <span class="ms-zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span>
-        </div>${deco}
+        </div>${deco}${nextLine}
       </div>`;
     const tg = TAGLINE[getLang()] || TAGLINE.en;
     host.lobbyScene?.(bg, hero, `<p class="tagline-ribbon">${tg.map(esc).map((w) => `<span>${w}</span>`).join('<i>✦</i>')}</p>`);
@@ -327,6 +331,25 @@ export function createManor(host, game) {
     const u = unread();
     host.lobbyButton('diary', { icon: 'img/icon-diary.png', pill: UI.album, badge: u ? String(u) : '', news: u > 0, label: UI.album });
     game.onStars?.();
+  }
+
+  /**
+   * From the game (the star counter, the decorate offer after a win): go to the
+   * lobby and decorate right there, with the picker open when a star is to spend.
+   */
+  function decorateInLobby(o) {
+    close();
+    host.exit();
+    setTimeout(() => {
+      refreshLobby();
+      const scr = lobbyScreen();
+      if (!scr) return;
+      setDecor(true);
+      const r = selRoom(), p = pending(r), c = nextCost(r);
+      host.track('lobby_decorate', { room: r, from: 'game' });
+      const obj = o !== undefined && p.includes(o) ? o : p[0];
+      if (obj !== undefined && c !== null && balance() >= c) setTimeout(() => openPicker(r, obj, scr), 380);
+    }, 360);
   }
 
   /** One listener on the lobby screen for the Decorate button, the spots, the chips and the tray. */
@@ -441,7 +464,7 @@ export function createManor(host, game) {
         ${locked ? '' : c === null
           ? `<p class="ms-mdone"><img src="${symSrc(host, 'trophy')}" alt=""> ${UI.allDone}</p>`
           : `<button class="ms-restore ${can ? 'ready' : ''}" data-act="add">
-               <span>${room.cur[pending(view)[0]] < 0 ? UI.decorate : UI.redecorate}</span><span class="ms-cost-star">${stars()}${c}</span>
+               <span>${room.cur[pending(view)[0]] < 0 ? UI.decorate : UI.redecorate}</span><span class="ms-cost-star"><small>${UI.costs}</small>${stars()}${c}</span>
              </button>
              ${!can ? `<p class="ms-mneed">${stars()} ${balance()} / ${c}</p>` : ''}`}
       </div>
@@ -740,7 +763,7 @@ export function createManor(host, game) {
           <div class="ms-offerframe"><canvas class="ms-offerroom"></canvas>
             <span class="ms-ghost can solo" style="left:${(b.x * 100).toFixed(1)}%;top:${((b.t + b.h * 0.55) * 100).toFixed(1)}%">${R(r).cur[o] >= 0 ? '↻' : '+'}</span></div>
           <div class="ms-offerstyles">${allowed(r, o).map((s) => `<img src="${decoSrc(host, r, o, s)}" alt="">`).join('')}</div>
-          <p class="ms-offerline"><b>${esc(DECO_NAMES[r - 1][o])}</b><span class="ms-cost-star">${stars()}${c}</span></p>
+          <p class="ms-offerline"><b>${esc(DECO_NAMES[r - 1][o])}</b><span class="ms-cost-star"><small>${UI.costs}</small>${stars()}${c}</span></p>
           <button class="ms-mbtn wide primary" data-go>${R(r).cur[o] >= 0 ? UI.redecorate : UI.decorate}</button>
           <button class="ms-mbtn wide ghost" data-skip>${UI.later}</button>
         </div>`;
@@ -748,7 +771,7 @@ export function createManor(host, game) {
       drawScene(host, card.querySelector('canvas'), r, R(r).cur);
       host.track('restore_offer', { room: r });
       card.addEventListener('click', (e) => {
-        if (e.target.closest('[data-go]')) { card.remove(); host.track('restore_offer_go', { room: r }); openManor(r); openPicker(r, o); resolve(true); }
+        if (e.target.closest('[data-go]')) { card.remove(); host.track('restore_offer_go', { room: r }); decorateInLobby(o); resolve(true); }
         else if (e.target.closest('[data-skip]')) { card.remove(); resolve(false); }
       });
     });
@@ -864,6 +887,8 @@ export function createManor(host, game) {
     const row = (k, label) => `<label class="ms-set"><span>${label}</span><input type="checkbox" data-set="${k}" ${state.settings[k] ? 'checked' : ''}><i></i></label>`;
     const el = open(`${topBar(UI.settings, esc(UI.manor))}
       <div class="ms-setlist">${row('cb', UI.cbNumbers)}${row('left', UI.leftHanded)}${row('vib', UI.vibration)}</div>
+      <button class="ms-mbtn wide" data-act="howto">${UI.howTo}</button>
+      <button class="ms-mbtn wide" data-act="story">${UI.storyAgain}</button>
       <button class="ms-mbtn wide" data-act="cats">${UI.cats}</button>`, 'ms-settings');
     el.addEventListener('change', (e) => {
       const k = e.target.dataset.set;
@@ -876,6 +901,8 @@ export function createManor(host, game) {
     el.addEventListener('click', (e) => {
       if (e.target.closest('[data-act="back"]')) openManor(from);
       else if (e.target.closest('[data-act="cats"]')) openCats(from);
+      else if (e.target.closest('[data-act="howto"]')) { host.sound('tap'); game.onHowTo?.(); }
+      else if (e.target.closest('[data-act="story"]')) { host.sound('tap'); intro({ replay: true }).then(() => openSettings(from)); }
     });
   }
 
@@ -1035,35 +1062,57 @@ export function createManor(host, game) {
   }
 
   let introDone = null;
-  function intro() {
+  /**
+   * The story opening: three full-screen pictures, each with one line in a band
+   * at the bottom. A tap anywhere goes on; Skip is always there. With replay,
+   * it comes from Settings and changes nothing.
+   */
+  function intro({ replay = false } = {}) {
     return new Promise((res) => {
-      const resolve = () => { introDone = null; res(); };
-      introDone = resolve;
       let i = 0;
-      const show = () => {
-        const s = INTRO[i];
-        const art = s.art === 'letter'
-          ? `<img class="ms-iart letter" src="${host.asset('img/item-duchess-letter.png')}" alt="">`
-          : s.art === 'room' ? '<canvas class="ms-iart room"></canvas>'
-            : host.art.cat('peek', 180, 'ms-iart cat', 'marmalade');
-        const el = open(`
-          <div class="ms-intro">
-            <div class="ms-iframe">${art}</div>
-            <p class="ms-itext ${s.art === 'letter' ? 'ms-hand' : ''}">${esc(s.text)}</p>
-            <div class="ms-idots">${INTRO.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
-            <div class="ms-mfoot">
-              <button class="ms-mbtn wide" data-act="skip">${UI.skip}</button>
-              <button class="ms-mbtn wide primary" data-act="next">${i === INTRO.length - 1 ? UI.go : UI.next}</button>
-            </div>
-          </div>`, 'ms-introwrap');
-        if (s.art === 'room') drawScene(host, el.querySelector('canvas'), 1, [0, 1, -1, 0, -1, -1]);
-        el.addEventListener('click', (e) => {
-          const b = e.target.closest('[data-act]');
-          if (!b) return;
-          if (b.dataset.act === 'next' && i < INTRO.length - 1) { i += 1; show(); return; }
-          close(); resolve();
-        });
+      let skipped = false;
+      const resolve = () => {
+        introDone = null;
+        host.track('intro_done', { step: i + 1, skipped: skipped ? 1 : 0, replay: replay ? 1 : 0 });
+        res();
       };
+      introDone = () => { skipped = true; resolve(); };
+      const pics = INTRO.map((s, k) => `<img class="ms-st-img ${k === 0 ? 'on' : ''}" data-k="${k}" src="${host.asset(`img/${s.art}.webp`)}" alt="" draggable="false">`).join('');
+      const el = open(`
+        <div class="ms-story">
+          <div class="ms-st-pics">${pics}</div>
+          <div class="ms-st-fade"></div>
+          <button class="ms-st-skip" data-act="skip">${UI.skip}</button>
+          <div class="ms-st-band">
+            <p class="ms-st-text" data-text></p>
+            <div class="ms-idots" data-dots></div>
+            <button class="ms-mbtn wide primary ms-st-next" data-act="next"></button>
+          </div>
+        </div>`, 'ms-storywrap');
+      const show = () => {
+        el.querySelectorAll('.ms-st-img').forEach((im) => {
+          const on = Number(im.dataset.k) === i;
+          if (on) { im.classList.remove('on'); void im.offsetWidth; }
+          im.classList.toggle('on', on);
+        });
+        const tx = el.querySelector('[data-text]');
+        tx.textContent = INTRO[i].text;
+        tx.classList.toggle('ms-hand', i === 0);
+        tx.classList.remove('in'); void tx.offsetWidth; tx.classList.add('in');
+        el.querySelector('[data-dots]').innerHTML = INTRO.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+        el.querySelector('[data-act="next"]').textContent = i === INTRO.length - 1 ? UI.go : UI.next;
+        host.track('intro_step', { step: i + 1, replay: replay ? 1 : 0 });
+      };
+      let ready = 0;
+      el.addEventListener('click', (e) => {
+        if (Date.now() < ready) return;
+        ready = Date.now() + 350;              // no double steps from one quick double tap
+        const b = e.target.closest('[data-act]');
+        if (b?.dataset.act === 'skip') { skipped = true; close(); resolve(); return; }
+        host.sound('page');
+        if (i < INTRO.length - 1) { i += 1; show(); return; }
+        close(); resolve();
+      });
       show();
     });
   }
@@ -1119,7 +1168,7 @@ export function createManor(host, game) {
     refreshLobby, openManor, openAlbum, openDaily, onDailyWon, finaleChest, openNewRoom, roomToFinish, intro, onLevelWon, perkBoost,
     canAdvance, advance, isFinale: (level) => kthHere(level) === ROOM_LEVELS, roomComplete: () => addedCount(newestRoom()) >= OBJS,
     letterRead: () => state.letterRead,
-    offerRestore, unread, keepsakeFor, collect, showKeepsake,
+    offerRestore, decorateInLobby, unread, keepsakeFor, collect, showKeepsake,
     room: () => selRoom(),
     look: (r = selRoom()) => R(r).cur.slice(),
     canRestore: () => { const r = selRoom(), c = nextCost(r); return c !== null && balance() >= c; },

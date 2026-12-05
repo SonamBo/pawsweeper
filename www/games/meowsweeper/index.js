@@ -12,6 +12,7 @@ import { t, LANGS, getLang, setLang } from './strings.js';
 import { createManor, roomName, hostOf, winLine, today, roomPicture, symSrc, keepSrc } from './manor.js';
 import { UI, ROOM_THEMES, SPECIAL_TEXT, CAT_NAMES } from './manor-data.js';
 import { SOUNDS, catPop, flyTo, stamp, wait } from './fx.js';
+import { runTutorial } from './tutorial.js';
 
 const PRICE = { hint: 40, sniff: 60, scan: 90, catnip: 150 };
 const MAX_EXTRA_HEARTS = 2;
@@ -23,6 +24,8 @@ const GUARD_FROM = 7;
 const CAT = '<svg viewBox="0 0 24 24" class="ms-cat" aria-hidden="true"><path class="f" d="M4 5l4 3.4a8 8 0 0 1 8 0L20 5v8.5a8 8 0 0 1-16 0z"/><path class="e" d="M7.6 13.2q1.5 1.4 3 0M13.4 13.2q1.5 1.4 3 0" fill="none" stroke-width="1.3" stroke-linecap="round"/><path class="n" d="M11 15.6h2l-1 1.2z"/></svg>';
 const CAT_AWAKE = '<svg viewBox="0 0 24 24" class="ms-cat awake" aria-hidden="true"><path class="f" d="M4 5l4 3.4a8 8 0 0 1 8 0L20 5v8.5a8 8 0 0 1-16 0z"/><circle class="p" cx="9" cy="13" r="1.5"/><circle class="p" cx="15" cy="13" r="1.5"/><path class="n" d="M11 15.8h2l-1 1.2z"/></svg>';
 
+const fmt = (str, v = {}) => String(str).replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
+const escAttr = (str) => String(str).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const bits = (arr) => arr.map((v) => (v ? '1' : '0')).join('');
 const unbits = (s, n) => Array.from({ length: n }, (_, i) => s?.[i] === '1');
 
@@ -163,6 +166,12 @@ export default {
     let lastTap = -1;
     let realLevel = 0;                  // the level in progress while an old one is replayed
     let adHearts = 0;                   // hearts from ads on this board
+    let tutOpen = false;                // the tutorial is on screen
+    let lesson = null;                  // a first-time moment: { id, text, cell, tool }
+    let lessonTimer = null;
+    let aimCell = -1;                   // Whisker Scan / Catnip: the spot shown, waiting for a second tap
+    let heartDrop = -1;                 // the heart just lost, for its little fall
+    let overWarned = false;             // "too many paws" said on this board
     const haptic = (pattern) => { if (manor?.settings().vib !== false) host.haptic(pattern); };
     // A shell that has languages (host.locale) owns the choice: the game follows it and
     // its own picker goes away, since Settings has one. An older shell leaves it to the game.
@@ -215,6 +224,8 @@ export default {
     const openCount = () => open.reduce((s, v) => s + (v ? 1 : 0), 0);
     const catsLeft = () => board.cats - flag.reduce((s, v) => s + (v ? 1 : 0), 0) - woke.reduce((s, v) => s + (v ? 1 : 0), 0);
     const boost = () => manor?.perkBoost(wornId) || {};
+    /** Times this level the worn cat can still stop a cat from waking (Soot's perk, a friendship reward). */
+    const guardsLeft = () => (mode !== 'daily' && level >= GUARD_FROM ? Math.max(0, (boost().guards || (perk.guard ? 1 : 0)) - (guardUsed | 0)) : 0);
     const maxHearts = () => Math.max(boost().hearts || perk.hearts || 3, spec?.special?.type === 'catnap' ? 5 : 0);
     const sniffPrice = () => boost().sniffPrice || perk.sniffPrice || PRICE.sniff;
     const price = (b) => (b === 'sniff' ? sniffPrice() : b === 'scan' ? (boost().scanPrice || PRICE.scan) : PRICE[b]);
@@ -235,6 +246,7 @@ export default {
       costScale: () => host.remote('star_cost_scale') ?? 1,
       dailyCoins: () => host.remote('daily_coins') ?? 60,
       onStars: () => { shownStars = manor.balance(); drawStarPill(); },
+      onHowTo: () => tutorial({ replay: true }),
     });
     live = { manor, host };
 
@@ -255,6 +267,15 @@ export default {
       elBoard.style.setProperty('--cell', `${size}px`);
       elBoard.style.gridTemplateColumns = `repeat(${board.cols}, ${size}px)`;
       zoomBtn.hidden = !zoomable;
+      if (zoomable && !zoomed && board && mode === 'level' && !host.flag('t_zoom') && host.flag('coached') && !tutOpen) {
+        host.setFlag('t_zoom');
+        setTimeout(() => {
+          if (!board || over || lesson || note) return;
+          zoomBtn.classList.add('ms-tglow');
+          say(UI.zoomTip, 4500);
+          setTimeout(() => zoomBtn.classList.remove('ms-tglow'), 4500);
+        }, 1800);
+      }
       zoomBtn.classList.toggle('on', zoomed);
       zoomBtn.setAttribute('aria-label', zoomed ? UI.zoomFit : UI.zoomIn);
       zoomBtn.innerHTML = zoomed
@@ -308,7 +329,7 @@ export default {
         starPill = document.createElement('button');
         starPill.className = 'ms-starpill';
         starPill.setAttribute('aria-label', UI.stars);
-        starPill.innerHTML = `<img src="${host.asset('img/star-seal.png')}" alt=""><b></b><i class="ms-starpill-dot" hidden></i>`;
+        starPill.innerHTML = `<img src="${host.asset('img/star-seal.png')}" alt=""><b></b><i class="ms-starpill-dot" hidden>+</i>`;
         const coins = top.querySelector('.coins');
         if (coins?.nextSibling) top.insertBefore(starPill, coins.nextSibling); else top.appendChild(starPill);
         starPill.addEventListener('click', () => {
@@ -317,11 +338,15 @@ export default {
           if (coachStep === 4) host.setFlag('coachStars');
           if (coachStep >= 3) { host.coach?.clear(); coachStep = 0; }
           ambience(false);
-          manor.openManor();
+          // Decorating happens in the lobby, in the room itself.
+          manor.decorateInLobby();
         });
       }
       starPill.querySelector('b').textContent = shownStars;
-      starPill.querySelector('.ms-starpill-dot').hidden = !manor.canRestore() || shownStars < manor.balance();
+      const can = manor.canRestore() && shownStars >= manor.balance();
+      starPill.querySelector('.ms-starpill-dot').hidden = !can;
+      starPill.classList.toggle('can', can);
+      starPill.setAttribute('aria-label', can ? `${UI.stars}: ${shownStars}. ${UI.canDecorate}` : `${UI.stars}: ${shownStars}`);
     }
     function build() {
       elBoard.innerHTML = board.cat.map((_, i) => `<button class="ms-cell" data-i="${i}"></button>`).join('');
@@ -334,7 +359,7 @@ export default {
     function drawCell(i) {
       const el = cells[i];
       let cls = 'ms-cell', html = '';
-      if (board.wall[i]) cls += ' wall';
+      if (board.wall[i]) cls += spec.special?.type === 'shape' ? ' wall void' : ' wall';
       else if (woke[i]) { cls += ' woke'; html = WOKE_IMG; }
       else if (open[i]) { cls += ' open'; if (board.num[i] > 0) { cls += ` n${board.num[i]}`; html = String(board.num[i]); } if (i === proofCell) cls += ' proof'; }
       else {
@@ -345,6 +370,8 @@ export default {
         if (i === hintCell) cls += ' hint';
       }
       if (scanMarks?.cells.includes(i)) cls += scanMarks.hit ? ' scan-yes' : ' scan-no';
+      if (aimCell >= 0 && aimArea().includes(i)) cls += i === aimCell ? ' aim aim-c' : ' aim';
+      if (lesson?.cell === i) cls += ' ms-tglow';
       if (popping.has(i) && open[i]) {
         cls += ' pop';
         const c = board.cols, d = lastTap < 0 ? 0 : Math.max(Math.abs((i % c) - (lastTap % c)), Math.abs(Math.floor(i / c) - Math.floor(lastTap / c)));
@@ -354,20 +381,35 @@ export default {
       if (drawn[i] !== html) { drawn[i] = html; el.innerHTML = html; }
     }
 
+    /**
+     * The cat's line. One thing at a time: a passing note, then aiming a
+     * booster, then a first-time moment, then the board's own tip. The room's
+     * "place the last N" shows once at the start of a level (newBoard), not here.
+     */
     function tipText() {
       if (note) return note;
-      if (target) return t('target', { what: boosterName(target) });
+      if (target) return aimCell >= 0 ? (target === 'scan' ? UI.aimScan : UI.aimCatnip) : t('target', { what: boosterName(target) });
       if (mode === 'daily') return UI.dailyTip;
+      if (lesson) return lesson.text;
       if (spec?.special) return SPECIAL_TEXT[spec.special.shape || spec.special.type];
       const key = { 1: 'tip1', 2: 'tip3', 3: 'tipHint', 5: 'tip5', 7: 'tip6', 10: 'tip15', 12: 'tip12', 21: 'tip20', 26: 'tip40', 45: 'tip45' }[level];
       if (key) return t(key);
-      const left = mode === 'level' ? manor.objectsToOpen() : 0;
-      return left ? UI.placeRest.replace('{n}', left) : '';
+      if (isFin()) return fmt(UI.finaleTip, { room: roomName(manor.room()) });
+      if (mode === 'level' && level <= 9) return UI.starsRule;
+      return '';
     }
 
     function drawHud() {
-      $('[data-hearts]').innerHTML = Array.from({ length: Math.max(maxHearts(), hearts) }, (_, i) =>
-        `<i class="${i < hearts ? 'on' : 'off'}">${HEART}</i>`).join('');
+      const hEl = $('[data-hearts]');
+      const gl = guardsLeft();
+      const hkey = `${Math.max(maxHearts(), hearts)}|${hearts}|${gl}|${wornId}`;
+      if (hEl.dataset.k !== hkey) {
+        hEl.dataset.k = hkey;
+        hEl.innerHTML = Array.from({ length: Math.max(maxHearts(), hearts) }, (_, i) =>
+          `<i class="${i < hearts ? 'on' : 'off'}">${HEART}</i>`).join('')
+          + (gl > 0 ? `<i class="ms-guard" data-guard title="${escAttr(fmt(UI.guardLeft, { cat: CAT_NAMES[wornId] || UI.yourCat, n: gl }))}">${host.art.cat('face', 26, 'ms-guardcat', wornId)}<b>${gl}</b></i>` : '');
+      }
+      if (heartDrop >= 0) { hEl.children[heartDrop]?.classList.add('drop'); heartDrop = -1; }
       const badge = $('[data-badge]');
       const fin = isFin();
       badge.hidden = !spec.hard && !spec.special && !fin && mode !== 'daily';
@@ -379,8 +421,13 @@ export default {
       badge.classList.toggle('fin', fin);
       const frac = board ? openCount() / Math.max(1, safeTotal()) : 0;
       $('[data-pfill]').style.width = `${(frac * 100).toFixed(1)}%`;
-      $('[data-ptext]').textContent = badge.hidden ? t('cushionsN', { a: openCount(), b: safeTotal() }) : `${openCount()} / ${safeTotal()}`;
-      $('[data-left]').innerHTML = `${SLEEP_IMG}<b>${Math.max(0, catsLeft())}</b>`;
+      const pt = $('[data-ptext]');
+      pt.textContent = badge.hidden ? t('cushionsN', { a: openCount(), b: safeTotal() }) : `${openCount()} / ${safeTotal()}`;
+      // Too long beside the hearts (a narrow phone, a long language): just the numbers.
+      if (pt.scrollWidth > pt.clientWidth + 1) pt.textContent = `${openCount()} / ${safeTotal()}`;
+      const cl = catsLeft();
+      $('[data-left]').innerHTML = `${SLEEP_IMG}<b>${cl < 0 ? `−${-cl}` : cl}</b><small>${UI.left}</small>`;
+      $('[data-left]').classList.toggle('over', cl < 0);
       $('[data-left]').setAttribute('aria-label', t('catsLeft'));
       $('[data-lang]').hidden = shellOwnsLang;
       $('[data-lang]').textContent = getLang().toUpperCase();
@@ -401,7 +448,7 @@ export default {
       if (!saycat.firstChild) saycat.innerHTML = host.art.cat('peek', 66, 'ms-peekcat');
 
       const tool = (id, label, body, on, extraCls = '') =>
-        `<button class="ms-tool ${extraCls} ${on ? 'on' : ''}" data-tool="${id}">${ICON[id] || ''}<span class="ms-tool-name">${label}</span>${body}</button>`;
+        `<button class="ms-tool ${extraCls} ${on ? 'on' : ''} ${lesson?.tool === id ? 'ms-tglow' : ''}" data-tool="${id}">${ICON[id] || ''}<span class="ms-tool-name">${label}</span>${body}</button>`;
       const cost = (b) => (free[b] > 0
         ? `<span class="ms-cost free">${t('free')} ×${free[b]}</span>`
         : `<span class="ms-cost">${host.art.coin(13)}${price(b)}</span>`);
@@ -468,6 +515,7 @@ export default {
       board = generate(spec);
       const n = board.cat.length;
       over = false; busy = false; target = null; scanMarks = null; note = ''; hintCell = -1; proofCell = -1; sniffed = new Set(); combo = 0; popping = new Set(); lastTap = -1; adHearts = 0;
+      lesson = null; clearTimeout(lessonTimer); aimCell = -1; heartDrop = -1; overWarned = false;
       pawMode = false;                    // every board starts in Open mode
       dailyStart = 0;
       root.classList.toggle('lantern', spec.special?.type === 'lantern');
@@ -489,8 +537,13 @@ export default {
       lastTap = board.start;
       draw();
       if (zoomed) requestAnimationFrame(() => centerOn(board.start));
-      if (level === 1 && mode === 'level' && !host.flag('coached')) requestAnimationFrame(() => { if (!manor.isOpen()) coach(1); });
+      if (level === 1 && mode === 'level' && !host.flag('coached')) requestAnimationFrame(() => { if (!manor.isOpen() && !tutOpen) coach(1); });
       else nudgeTimer = setTimeout(nudge, 900);
+      // The room's last objects: said once as the level starts, then the line clears.
+      const left = mode === 'level' && !saved ? manor.objectsToOpen() : 0;
+      if (left) setTimeout(() => { if (board && !over && !lesson && !note) say(UI.placeRest.replace('{n}', left), 4500); }, 700);
+      // The diary: a gentle bounce on a few early levels while the Duchess's letter is unread.
+      $('[data-diary]').classList.toggle('pulse', mode === 'level' && level >= 2 && level <= 5 && !manor.letterRead());
     }
 
     /* ---------------- first-time coaching ---------------- */
@@ -506,20 +559,71 @@ export default {
     function nudge() {
       clearTimeout(nudgeTimer);
       if (!onScreen || !host.coach || !board || over || busy || manor.isOpen() || (coachStep && coachStep !== 3) || mode !== 'level') return;
-      if (!root.offsetParent || document.querySelector('.overlays .ovl, .ms-pagecard, .ms-keepcard, .ms-sheet, .panel-sheet.in')) { nudgeTimer = setTimeout(nudge, 1200); return; }
+      if (!root.offsetParent || document.querySelector('.overlays .ovl, .ms-pagecard, .ms-keepcard, .ms-sheet, .ms-tutwrap, .panel-sheet.in')) { nudgeTimer = setTimeout(nudge, 1200); return; }
       if (!host.flag('coached')) return;
-      if (level >= 2 && !host.flag('coachStars') && starPill) {
+      if (startLesson()) return;
+      if (level >= 2 && !host.flag('coachStars') && starPill && manor.balance() > 0 && !note && !tipText()) {
         coachStep = 4;
         host.coach.tip({ at: starPill, text: UI.coachStars, hand: starPill });
         host.track('coach_step', { step: 'stars' });
         // Seen in full (or tapped) counts; covered halfway, it comes back later.
         nudgeTimer = setTimeout(() => { if (coachStep === 4) { host.setFlag('coachStars'); host.coach.clear(); coachStep = 0; nudge(); } }, 6000);
-      } else if (!manor.letterRead()) {
-        const d = $('[data-diary]');
-        coachStep = 3;
-        host.coach.tip({ at: d, text: UI.coachDiary, hand: d });
-        host.track('coach_step', { step: 'diary' });
       }
+      // The diary is not pointed at over the board any more: its badge and a bounce (newBoard) say it.
+    }
+
+    /* ---------------- first-time moments ---------------- */
+
+    /** Cushions the numbers on screen prove are cats, worked out like the Hint's safe ones. */
+    function provenCats() {
+      findHint();
+      return lastCats.filter((i) => !open[i] && !flag[i] && !woke[i]);
+    }
+    /** The first time each new thing turns up, it glows and the cat explains it. One at a time. */
+    // Each shows only close to where its feature first turns up, so a player updating at level 60 isn't walked through them all.
+    const near = (from, span = 6) => level >= from && level < from + span;
+    const LESSONS = [
+      { id: 'mark', when: () => near(2, 5), find: () => ({ cell: provenCats()[0] }), text: () => UI.markHere },
+      { id: 'hint', when: () => near(UNLOCK.hint), find: () => ({ tool: 'hint' }), text: () => `${t('tipHint')} ${UI.toolHere}`, ttl: 10000 },
+      { id: 'sniff', when: () => near(UNLOCK.sniff), find: () => ({ tool: 'sniff' }), text: () => t('tip6'), ttl: 10000 },
+      { id: 'scan', when: () => near(UNLOCK.scan), find: () => ({ tool: 'scan' }), text: () => t('tip15'), ttl: 10000 },
+      { id: 'catnip', when: () => near(UNLOCK.catnip), find: () => ({ tool: 'catnip' }), text: () => t('tip40'), ttl: 10000 },
+      { id: 'box', when: () => near(UNLOCK.walls, 12) && spec.special?.type !== 'shape' && board.wall.some(Boolean), find: () => ({ cell: board.wall.findIndex(Boolean) }), text: () => UI.boxHere, ttl: 10000 },
+      { id: 'knot', when: () => near(UNLOCK.knots, 12) && knot.some(Boolean), find: () => ({ cell: knot.findIndex((k, i) => k && !open[i] && !flag[i]) }), text: () => UI.knotHere },
+      { id: 'chord', when: () => near(UNLOCK.chord, 10), find: () => ({ cell: chordReady() }), text: () => UI.chordHere },
+    ];
+    /** An opened number whose cats are all marked, with cushions left to open around it. */
+    function chordReady() {
+      for (let i = 0; i < board.num.length; i += 1) {
+        if (!open[i] || board.num[i] <= 0) continue;
+        const marked = board.nb[i].reduce((s, j) => s + (flag[j] || woke[j] ? 1 : 0), 0);
+        if (marked === board.num[i] && board.nb[i].some((j) => !open[j] && !flag[j] && !woke[j] && !board.wall[j])) return i;
+      }
+      return -1;
+    }
+    function startLesson() {
+      if (lesson || mode !== 'level' || over || busy || !board || tutOpen || target) return !!lesson;
+      for (const L of LESSONS) {
+        if (host.flag(`t_${L.id}`) || !L.when()) continue;
+        const f = L.find();
+        if (f.cell === undefined && !f.tool) continue;
+        if (f.cell !== undefined && (f.cell < 0 || !cells[f.cell])) continue;
+        lesson = { id: L.id, text: L.text(), ...f };
+        host.setFlag(`t_${L.id}`);
+        host.track('lesson', { id: L.id, level });
+        if (f.cell !== undefined) centerOn(f.cell);
+        clearTimeout(lessonTimer);
+        if (L.ttl) lessonTimer = setTimeout(() => endLesson(L.id), L.ttl);
+        draw();
+        return true;
+      }
+      return false;
+    }
+    function endLesson(id) {
+      if (!lesson || (id && lesson.id !== id)) return;
+      lesson = null;
+      clearTimeout(lessonTimer);
+      if (board) draw();
     }
 
     /** Pointers belong to the board: away when anything covers it, back when it is clear again. */
@@ -533,7 +637,7 @@ export default {
     }
     function restorePointers() {
       setTimeout(() => {
-        if (!onScreen || mode !== 'level' || !board || over || busy || manor.isOpen() || !root.offsetParent || document.querySelector('.overlays .ovl, .ms-pagecard, .ms-keepcard, .panel-sheet.in')) return;
+        if (!onScreen || mode !== 'level' || !board || over || busy || manor.isOpen() || !root.offsetParent || document.querySelector('.overlays .ovl, .ms-pagecard, .ms-keepcard, .ms-tutwrap, .panel-sheet.in')) return;
         const was = pointerWas; pointerWas = 0;
         if (was === 1 && level === 1 && !host.flag('coached')) coach(1);
         else nudge();
@@ -559,6 +663,7 @@ export default {
     }
 
     function coach(step) {
+      if (tutOpen) return;
       if (!onScreen) { pointerWas = step; return; }
       coachStep = step;
       if (!host.coach) return;
@@ -596,26 +701,35 @@ export default {
     function uncover(i) {
       if (open[i] || flag[i] || woke[i] || board.wall[i]) return true;
       if (i === hintCell) { hintCell = -1; proofCell = -1; }
-      if (knot[i]) { knot[i] = false; host.sound('lift'); haptic(6); return true; }
+      if (knot[i]) { knot[i] = false; host.sound('lift'); haptic(6); endLesson('knot'); return true; }
       if (board.cat[i]) {
         // Guard (Soot's perk, or a friendship reward) catches a cat before it wakes, from level 7.
         const guards = level >= GUARD_FROM ? (boost().guards || (perk.guard ? 1 : 0)) : 0;
         if (guards > (guardUsed | 0)) {
-          guardUsed = (guardUsed | 0) + 1; flag[i] = true;
-          host.sound('error'); haptic(20);
-          catPop($('[data-stage]'), cells[i], host.asset('img/board-cat-woken.png'));
-          say(UI.guardSave.replace('{cat}', CAT_NAMES[wornId] || UI.yourCat), 4000);
+          // The worn cat leaps from its badge onto the cushion and stops the tap: a paw goes there instead.
+          const from = $('[data-guard]');
+          guardUsed = (guardUsed | 0) + 1; flag[i] = true; sniffed.add(i);
+          host.sound('mrrp'); haptic(20);
+          host.track('guard_save', { level, cat: wornId });
+          const src = (host.art.cat('face', 40, '', wornId).match(/src="([^"]+)"/) || [])[1];
+          if (from && src) flyTo(root.closest('.screen') || root, from, cells[i], src, 1, { size: 52, ms: 520 }).then(() => { cells[i]?.classList.remove('sniffpop'); void cells[i]?.offsetWidth; cells[i]?.classList.add('sniffpop'); });
+          say(fmt(UI.guardSave, { cat: CAT_NAMES[wornId] || UI.yourCat }), 5000);
           return true;
         }
         const safe = mode === 'level' && level <= PROTECTED();
         woke[i] = true; lost += 1;
-        if (!safe) hearts -= 1;
+        if (!safe) { hearts -= 1; heartDrop = hearts; }
         host.sound('mrrp'); haptic([0, 40, 30, 40]);
         host.track('heart_lost', { level, hearts });
         cells[i]?.classList.add('shake');
         catPop($('[data-stage]'), cells[i], host.asset('img/board-cat-woken.png'));
         combo = 0;
-        say(safe ? UI.protect : t('woke'), safe ? 3500 : undefined);
+        if (coachStep === 1 || coachStep === 2) { host.coach?.clear(); coachStep = 0; }
+        // The first time, say the whole rule: what it cost, and that the cat now counts like a paw.
+        const flagKey = safe ? 'wokeSafeTaught' : 'wokeTaught';
+        const first = !host.flag(flagKey);
+        if (first) host.setFlag(flagKey);
+        say(safe ? (first ? UI.protectFirst : UI.protect) : (first ? UI.wokeFirst : t('woke')), first ? 5200 : safe ? 3500 : undefined);
         return hearts > 0;
       }
       const count = flood(i);
@@ -634,6 +748,8 @@ export default {
       if (flag[i]) host.stat('paws');
       host.sound(flag[i] ? 'drop' : 'undo');
       haptic(8);
+      if (flag[i]) endLesson('mark');
+      if (flag[i] && catsLeft() < 0 && !overWarned) { overWarned = true; say(UI.tooMany, 4000); }
     }
 
     async function after() {
@@ -641,6 +757,7 @@ export default {
       if (hearts <= 0) { await outOfHearts(); return; }
       if (openCount() >= safeTotal()) { await win(); return; }
       host.save();
+      if (!lesson && !note && host.flag('coached')) startLesson();
     }
 
     async function tap(i) {
@@ -649,12 +766,20 @@ export default {
       if (!open[i]) lastTap = i;
       if (coachStep === 1 && !pawMode && !flag[i] && !open[i]) setTimeout(() => coach(2), 450);
       if (langOpen) { langOpen = false; drawHud(); }
-      if (target) { await useOn(target, i); return; }
+      if (target) {
+        // First tap shows the area; a second tap on the same spot uses it.
+        if (aimCell !== i) { aimCell = i; host.sound('tap'); draw(); return; }
+        aimCell = -1;
+        await useOn(target, i);
+        return;
+      }
+      if (lesson?.id === 'box') endLesson('box');
       if (open[i]) {
         if (board.num[i] <= 0 || level < UNLOCK.chord) return;
         const marked = board.nb[i].reduce((s, j) => s + (flag[j] || woke[j] ? 1 : 0), 0);
         const rest = board.nb[i].filter((j) => !open[j] && !flag[j] && !woke[j] && !board.wall[j]);
         if (marked !== board.num[i] || !rest.length) return;
+        endLesson('chord');
         host.stat('chords');
         for (const j of rest) if (!uncover(j)) break;
         await after();
@@ -732,6 +857,7 @@ export default {
 
     async function win() {
       over = true; busy = true; host.busy(true);
+      endLesson(); aimCell = -1;
       draw();
       host.coach?.clear(); coachStep = 0;
       if (mode === 'daily') { await winDaily(); return; }
@@ -749,6 +875,7 @@ export default {
       if (stars[won] > before) gains.push(UI.starsGain.replace('{n}', stars[won] - before));
       let total = coins, chest = 0;
       if (lost === 0 && PERFECT()) { total += PERFECT(); perfects += 1; host.stat('perfect'); gains.push(t('perfect', { n: PERFECT() })); }
+      if (got < 3) gains.push(got === 2 ? UI.stars2 : UI.stars1);   // why not three, and how to get them
       const finaleWon = isFin();
       if (finaleWon) { chest = 2 * baseReward(won); total += chest; }
       host.wallet.earn(total, 'level');
@@ -772,7 +899,10 @@ export default {
         kicker: winLine(room), title: t('winTitle', { n: won }),
         reward: gains, go: t('next'),
       });
+      // The break between levels may show a card of its own (a gift, a rating, an ad): time it.
+      const t0 = Date.now();
       await host.levelBreak();
+      const breakShown = Date.now() - t0 > 700;
       manor.sync();
       newBoard();
       host.save();
@@ -781,8 +911,9 @@ export default {
       // The next room opens once this room has its 10 levels won and all six objects placed.
       if (manor.canAdvance()) { manor.advance(); manor.refreshLobby(); await manor.openNewRoom(); }
       else if (finaleWon) await manor.roomToFinish();
-      // Offer to decorate only when this win made the next object affordable; the star counter's dot says the rest.
-      else if (!couldBefore && manor.canRestore()) await manor.offerRestore();
+      // Offer to decorate only when this win made the next object affordable, and only when nothing
+      // else came up after this win (a keepsake, a break card): one extra card at most. The star counter says the rest.
+      else if (!couldBefore && manor.canRestore() && !ks && !breakShown) await manor.offerRestore();
       drawHud();
       nudge();
     }
@@ -814,6 +945,7 @@ export default {
       host.busy(false);
       const gains = [t('coins', { n: coins })];
       if (stars[won] > before) gains.push(UI.starsGain.replace('{n}', stars[won] - before));
+      if (got < 3) gains.push(got === 2 ? UI.stars2 : UI.stars1);
       await host.celebrate({
         juicy: true, headline: lost === 0 ? t('winHead') : t('winHeadOk'),
         ribbon: '★'.repeat(got) + '☆'.repeat(3 - got),
@@ -924,6 +1056,7 @@ export default {
 
     async function outOfHearts() {
       busy = true;
+      endLesson(); aimCell = -1;
       host.coach?.clear(); coachStep = 0;
       while (extra < MAX_EXTRA_HEARTS) {
         const k = extra + 1, price = heartPrice(level, k);
@@ -986,6 +1119,8 @@ export default {
       cells[i]?.classList.add('sniffpop');
     }
 
+    /** The cushions a Whisker Scan or Catnip on the aimed spot would cover. */
+    const aimArea = () => (aimCell < 0 || !target ? [] : target === 'scan' ? area(aimCell, -1, perk.scanWide ? 2 : 1) : area(aimCell, -2, 2)).filter((k) => !board.wall[k]);
     function area(i, lo, hi) {
       const c = i % board.cols, r = Math.floor(i / board.cols), out = [];
       for (let dr = lo; dr <= hi; dr += 1) for (let dc = lo; dc <= hi; dc += 1) {
@@ -1052,6 +1187,8 @@ export default {
         }
         if (!moved) break;
       }
+      lastCats = [];
+      for (let i = 0; i < n; i += 1) if (isCat[i] && !woke[i]) lastCats.push(i);
       const covered = (i) => !open[i] && !woke[i] && !board.wall[i] && !board.cat[i];
       // Prefer a proven cushion the player hasn't marked; the numbers say why.
       for (const skipFlags of [true, false]) {
@@ -1064,6 +1201,7 @@ export default {
       return -1;
     }
     let lastProof = -1;
+    let lastCats = [];
     const niceDate = () => {
       try { return new Date().toLocaleDateString(document.documentElement.lang || 'en', { weekday: 'short', day: 'numeric', month: 'short' }); } catch { return today(); }
     };
@@ -1085,6 +1223,8 @@ export default {
 
     async function tool(id) {
       if (over || busy) return;
+      endLesson(id);
+      aimCell = -1;
       if (id === 'paw') { pawMode = !pawMode; target = null; host.sound('tap'); drawHud(); return; }
       if (id === 'hint') { target = null; await hint(); return; }
       if (id === 'sniff') { target = null; await sniff(); return; }
@@ -1092,6 +1232,24 @@ export default {
       pawMode = false;
       host.sound('tap');
       drawHud();
+    }
+
+    /* ---------------- the tutorial ---------------- */
+
+    /** The hands-on tutorial (tutorial.js) over the board. From Settings it is a replay and changes nothing. */
+    async function tutorial({ replay = false } = {}) {
+      if (tutOpen) return;
+      tutOpen = true;
+      clearPointers();
+      const how = await runTutorial({ host, mount: root.closest('.screen') || root, fabric: root.dataset.fabric, replay });
+      tutOpen = false;
+      if (!replay) {
+        host.setFlag('tutorial');
+        if (how === 'done') host.setFlag('coached');
+      }
+      if (board) draw();
+      // Skipped on the very first board: the old light pointers still help.
+      if (!replay && how === 'skip' && level === 1 && mode === 'level' && !host.flag('coached')) setTimeout(() => { if (root.offsetParent) coach(1); }, 300);
     }
 
     /* ---------------- input ---------------- */
@@ -1148,7 +1306,7 @@ export default {
     $('[data-modes]').addEventListener('click', (e) => {
       const b = e.target.closest('[data-mode]');
       if (!b || over || busy) return;
-      pawMode = b.dataset.mode === 'mark'; target = null;
+      pawMode = b.dataset.mode === 'mark'; target = null; aimCell = -1;
       host.sound('tap'); drawHud();
     });
     $('[data-tools]').addEventListener('click', (e) => {
@@ -1186,8 +1344,8 @@ export default {
         newBoard(saved?.cur);
         manor.refreshLobby();
         if (!saved && !host.flag('intro')) {
-          manor.intro().then(() => { host.setFlag('intro'); if (level === 1 && !host.flag('coached')) setTimeout(() => { if (root.offsetParent) coach(1); }, 300); });
-        }
+          manor.intro().then(() => { host.setFlag('intro'); tutorial(); });
+        } else if (level === 1 && !host.flag('tutorial') && !host.flag('coached')) tutorial();
       },
       serialize: () => ({
         level: mode === 'replay' ? realLevel : level, stars, perfects, free, manor: manor.serialize(),
@@ -1199,7 +1357,7 @@ export default {
         watchCovers();
         restorePointers();
         roomShown = '';
-        if (board) { setRoom(); drawStarPill(); }
+        if (board) { setRoom(); drawStarPill(); requestAnimationFrame(() => { if (board) drawHud(); }); }
         const scr = root.closest('.screen');
         scr?.classList.remove('ms-enter'); void scr?.offsetWidth; scr?.classList.add('ms-enter');
         ambience(true);
@@ -1270,7 +1428,7 @@ export default {
           { id: 'stars', label: '+30 stars', run: () => { manor.devStars(30); drawHud(); manor.refreshLobby(); } },
           { id: 'peek', label: 'Mark all cats', run: () => { board.cat.forEach((c, i) => { if (c && !woke[i]) flag[i] = true; }); draw(); } },
         ],
-        readout: () => `<dl><dt>level</dt><dd>${level}</dd><dt>board</dt><dd>${spec.cols}×${spec.rows}</dd><dt>cats</dt><dd>${board.cats}</dd><dt>walls</dt><dd>${spec.walls}</dd><dt>knots</dt><dd>${spec.knots}</dd></dl>`,
+        readout: () => `<dl><dt>level</dt><dd>${level}</dd><dt>board</dt><dd>${spec.cols}×${spec.rows}</dd><dt>cats</dt><dd>${board.cats}</dd><dt>walls</dt><dd>${spec.walls}</dd><dt>knots</dt><dd>${spec.knots}</dd><dt>lesson</dt><dd>${lesson?.id || '-'}</dd><dt>coach</dt><dd>${coachStep}</dd><dt>state</dt><dd>${[busy && 'busy', over && 'over', onScreen && 'on', tutOpen && 'tut', target].filter(Boolean).join(' ')}</dd></dl>`,
       },
     };
   },
