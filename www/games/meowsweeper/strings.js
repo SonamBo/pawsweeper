@@ -16,7 +16,7 @@ export const LANGS = [
 
 const en = {
   perkPatch: 'Your first friend. Classic play.',
-  cushionsN: '{a} / {b} cushions',
+  cushionsN: '{a} / {b} safe cushions',
   level: 'Level {n}', hard: 'Hard', boss: 'Chapter finale', catsLeft: 'Cats left', language: 'Language',
   paw: 'Paw', sniff: 'Sniff', scan: 'Whisker Scan', catnip: 'Catnip', hint: 'Hint', free: 'Free',
   tip1: 'Tap a cushion! Its number tells how many cats sleep around it.',
@@ -26,7 +26,7 @@ const en = {
   tip6: 'New: Sniff! It finds a sleeping cat and paws it for you.',
   tip12: 'Hard level! More cats, double coins.',
   tip15: 'New: Whisker Scan! Tap a spot to check for cats around it.',
-  tip20: 'Wooden furniture is safe. No cat hides under it.',
+  tip20: 'Wooden boxes are safe. No cat hides in a box.',
   tip40: 'New: Catnip! It paws every cat in a big 5×5 patch.',
   tip45: 'Yarn knot! Tap once to untie it, again to open it.',
   target: 'Tap a cushion to use {what}', scanYes: 'A cat is hiding in there!', scanNo: 'No cats in there.',
@@ -49,7 +49,7 @@ const en = {
 
 const es = {
   perkPatch: 'Tu primer amigo. Juego clásico.',
-  cushionsN: '{a} / {b} cojines',
+  cushionsN: '{a} / {b} cojines seguros',
   tipHint: '¿Atascado? La Pista hace brillar un cojín seguro.',
   level: 'Nivel {n}', hard: 'Difícil', boss: 'Final del capítulo', catsLeft: 'Gatos restantes', language: 'Idioma',
   paw: 'Huella', sniff: 'Olfato', scan: 'Radar de bigotes', catnip: 'Hierba gatera', hint: 'Pista', free: 'Gratis',
@@ -59,7 +59,7 @@ const es = {
   tip6: 'Nuevo: ¡Olfato! Encuentra un gato dormido y lo marca por ti.',
   tip12: '¡Nivel difícil! Más gatos, monedas dobles.',
   tip15: 'Nuevo: ¡Radar de bigotes! Toca un sitio para buscar gatos a su alrededor.',
-  tip20: 'Los muebles de madera son seguros. Ningún gato se esconde debajo.',
+  tip20: 'Las cajas de madera son seguras. Ningún gato se esconde en una caja.',
   tip40: 'Nuevo: ¡Hierba gatera! Marca todos los gatos de una zona de 5×5.',
   tip45: '¡Nudo de lana! Toca una vez para deshacerlo y otra para abrirlo.',
   target: 'Toca un cojín para usar {what}', scanYes: '¡Ahí se esconde un gato!', scanNo: 'Ahí no hay gatos.',
@@ -82,7 +82,7 @@ const es = {
 
 const pt = {
   perkPatch: 'Seu primeiro amigo. Jogo clássico.',
-  cushionsN: '{a} / {b} almofadas',
+  cushionsN: '{a} / {b} almofadas seguras',
   tipHint: 'Travou? A Dica faz uma almofada segura brilhar.',
   level: 'Nível {n}', hard: 'Difícil', boss: 'Final do capítulo', catsLeft: 'Gatos restantes', language: 'Idioma',
   paw: 'Patinha', sniff: 'Faro', scan: 'Radar de bigodes', catnip: 'Erva-de-gato', hint: 'Dica', free: 'Grátis',
@@ -92,7 +92,7 @@ const pt = {
   tip6: 'Novo: Faro! Ele acha um gato dormindo e marca para você.',
   tip12: 'Nível difícil! Mais gatos, moedas em dobro.',
   tip15: 'Novo: Radar de bigodes! Toque num lugar para procurar gatos ao redor.',
-  tip20: 'Os móveis de madeira são seguros. Nenhum gato se esconde ali.',
+  tip20: 'Caixas de madeira são seguras. Nenhum gato se esconde numa caixa.',
   tip40: 'Novo: Erva-de-gato! Marca todos os gatos numa área 5×5.',
   tip45: 'Nó de lã! Toque uma vez para desatar e outra para abrir.',
   target: 'Toque numa almofada para usar {what}', scanYes: 'Tem um gato escondido aí!', scanNo: 'Nenhum gato aí.',
@@ -115,7 +115,7 @@ const pt = {
 
 const hi = {
   perkPatch: 'तुम्हारी पहली दोस्त। सीधा-सादा खेल।',
-  cushionsN: '{a} / {b} गद्दियाँ',
+  cushionsN: '{a} / {b} सुरक्षित गद्दियाँ',
   tipHint: 'अटक गए? संकेत एक सुरक्षित गद्दी को चमका देता है।',
   level: 'लेवल {n}', hard: 'कठिन', boss: 'अध्याय का अंत', catsLeft: 'बची बिल्लियाँ', language: 'भाषा',
   paw: 'पंजा', sniff: 'सूँघो', scan: 'मूँछ स्कैन', catnip: 'कैटनिप', hint: 'संकेत', free: 'मुफ़्त',
@@ -125,7 +125,7 @@ const hi = {
   tip6: 'नया: सूँघो! यह एक सोती बिल्ली ढूँढकर उस पर पंजा लगा देता है।',
   tip12: 'कठिन लेवल! ज़्यादा बिल्लियाँ, दोगुने सिक्के।',
   tip15: 'नया: मूँछ स्कैन! किसी जगह टैप करो और आसपास बिल्लियाँ जाँचो।',
-  tip20: 'लकड़ी का फ़र्नीचर सुरक्षित है। उसके नीचे कोई बिल्ली नहीं छिपती।',
+  tip20: 'लकड़ी के डिब्बे सुरक्षित हैं। डिब्बे में कोई बिल्ली नहीं छिपती।',
   tip40: 'नया: कैटनिप! यह 5×5 हिस्से की हर बिल्ली पर पंजा लगा देता है।',
   tip45: 'ऊन की गाँठ! एक टैप से खोलो, दूसरे से गद्दी हटाओ।',
   target: '{what} के लिए किसी गद्दी पर टैप करें', scanYes: 'यहाँ एक बिल्ली छिपी है!', scanNo: 'यहाँ कोई बिल्ली नहीं।',
@@ -148,7 +148,7 @@ const hi = {
 
 const de = {
   perkPatch: 'Dein erster Freund. Klassisches Spiel.',
-  cushionsN: '{a} / {b} Kissen',
+  cushionsN: '{a} / {b} sichere Kissen',
   tipHint: 'Du steckst fest? Der Tipp lässt ein sicheres Kissen leuchten.',
   level: 'Level {n}', hard: 'Schwer', boss: 'Kapitelfinale', catsLeft: 'Katzen übrig', language: 'Sprache',
   paw: 'Pfote', sniff: 'Schnuppern', scan: 'Schnurrhaar-Scan', catnip: 'Katzenminze', hint: 'Tipp', free: 'Gratis',
@@ -158,7 +158,7 @@ const de = {
   tip6: 'Neu: Schnuppern! Es findet eine schlafende Katze und markiert sie für dich.',
   tip12: 'Schweres Level! Mehr Katzen, doppelte Münzen.',
   tip15: 'Neu: Schnurrhaar-Scan! Tippe auf eine Stelle und prüfe, ob drumherum Katzen sind.',
-  tip20: 'Holzmöbel sind sicher. Darunter versteckt sich keine Katze.',
+  tip20: 'Holzkisten sind sicher. In einer Kiste versteckt sich keine Katze.',
   tip40: 'Neu: Katzenminze! Sie markiert jede Katze in einem 5×5-Feld.',
   tip45: 'Wollknoten! Einmal tippen zum Lösen, noch einmal zum Öffnen.',
   target: 'Tippe auf ein Kissen für {what}', scanYes: 'Hier versteckt sich eine Katze!', scanNo: 'Keine Katzen hier.',
@@ -181,7 +181,7 @@ const de = {
 
 const fr = {
   perkPatch: 'Ton premier ami. Jeu classique.',
-  cushionsN: '{a} / {b} coussins',
+  cushionsN: '{a} / {b} coussins sûrs',
   tipHint: 'Bloqué ? L’Indice fait briller un coussin sûr.',
   level: 'Niveau {n}', hard: 'Difficile', boss: 'Fin du chapitre', catsLeft: 'Chats restants', language: 'Langue',
   paw: 'Patte', sniff: 'Flair', scan: 'Radar à moustaches', catnip: 'Herbe à chat', hint: 'Indice', free: 'Gratuit',
@@ -191,7 +191,7 @@ const fr = {
   tip6: 'Nouveau : Flair ! Il trouve un chat endormi et le marque pour toi.',
   tip12: 'Niveau difficile ! Plus de chats, pièces doublées.',
   tip15: 'Nouveau : Radar à moustaches ! Touche un endroit pour chercher des chats autour.',
-  tip20: 'Les meubles en bois sont sûrs. Aucun chat ne s’y cache.',
+  tip20: 'Les boîtes en bois sont sûres. Aucun chat ne se cache dans une boîte.',
   tip40: 'Nouveau : Herbe à chat ! Elle marque tous les chats d’une zone 5×5.',
   tip45: 'Nœud de laine ! Touche une fois pour le défaire, encore pour l’ouvrir.',
   target: 'Touchez un coussin pour utiliser {what}', scanYes: 'Un chat se cache ici !', scanNo: 'Aucun chat ici.',

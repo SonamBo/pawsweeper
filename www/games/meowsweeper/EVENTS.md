@@ -2,6 +2,15 @@
 
 Sent with `host.track`. The shell's own events are in `docs/ANALYTICS.md`.
 
+## The first minutes
+
+| Event | When | Params |
+|---|---|---|
+| `intro_step` | a story picture shows | `step` (1–3), `replay` (1 from Settings) |
+| `intro_done` | the story ends | `step` (the last one seen), `skipped`, `replay` |
+| `tutorial_step` | a tutorial step shows | `step` (1–10), `replay` |
+| `tutorial_done` | the tutorial ends | `skipped`, `step` (when skipped), `replay` |
+
 ## The board
 
 | Event | When | Params |
@@ -13,7 +22,9 @@ Sent with `host.track`. The shell's own events are in `docs/ANALYTICS.md`.
 | `heart_buy_coins` | Get coins is tapped on that card | `level`, `k`, `short` (coins missing) |
 | `extra_heart` | an extra heart is bought or earned by ad | `level`, `n` (1 or 2), `how` (`coins`, `ad`), `price` |
 | `booster_used` | a booster is used | `level`, `booster` (`hint`, `sniff`, `scan`, `catnip`) |
-| `coach_step` | a tutorial pointer shows | `step` (1, 2, `diary`, `stars`) |
+| `coach_step` | a light pointer shows (level 1 when the tutorial was skipped; the star counter) | `step` (1, 2, `stars`) |
+| `lesson` | a first-time moment glows (Mark, Hint, Sniff, Whisker Scan, Catnip, boxes, yarn knots, opening from a number) | `id` (`mark`, `hint`, `sniff`, `scan`, `catnip`, `box`, `knot`, `chord`), `level` |
+| `guard_save` | the worn cat stops a cat from waking (Soot's perk, a friendship reward) | `level`, `cat` |
 | `replay_start` | an old level is replayed for its stars | `level` |
 | `replay_win` | a replayed level is won | `level`, `stars`, `gained` (new stars) |
 | `daily_start` | the puzzle of the day starts | — |
@@ -25,7 +36,7 @@ Sent with `host.track`. The shell's own events are in `docs/ANALYTICS.md`.
 |---|---|---|
 | `restore_offer` | the "decorate now?" card shows after a win | `room` |
 | `restore_offer_go` | Decorate is tapped on it | `room` |
-| `lobby_decorate` | Decorate is tapped under the lobby cat (the lobby turns into decorating mode) | `room` |
+| `lobby_decorate` | the lobby turns into decorating mode: Decorate under the lobby cat, or from the game (the star counter, the decorate card after a win) | `room`, `from` (`game` when it came from the game) |
 | `decorate` | an object is placed in a room | `room`, `obj` (1–6), `style` (`cottage`, `pastel`, `royal`), `round`, `cost`, `where` (`lobby`, `manor`) |
 | `room_complete` | the sixth object of a room is placed | `room`, `round` |
 | `room_open` | the next room opens (10 levels won and six objects placed) | `room`, `chapter` (rooms opened so far), `level` |

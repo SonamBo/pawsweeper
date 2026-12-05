@@ -1,5 +1,6 @@
 import { TEXTS } from './texts.js';
 import { STORY } from './texts-story.js';
+import { UX } from './texts-ux.js';
 import { DECO_NAMES } from './deco-data.js';
 import { getLang } from './strings.js';
 /**
@@ -210,10 +211,11 @@ export const RESTORE_LINES = {
   pepper: ['She kept it just like this.', 'The room is waking up.', 'It remembers her.'],
 };
 
+/** The story opening: three full-screen pictures (img/story-N.webp). The first line is also the Duchess's letter in the diary. */
 export const INTRO = [
-  { art: 'letter', text: 'My dear Caretaker, Whiskerwood Manor is yours to mend. One rule only: never wake a sleeping cat.' },
-  { art: 'room', text: 'Twenty rooms wait to be made lovely again, and five cats sleep wherever they please.' },
-  { art: 'cat', text: 'I’m Marmalade! Win stars, then decorate each room your way. Shh, quietly!' },
+  { art: 'story-1', text: 'My dear Caretaker, Whiskerwood Manor is yours to mend. One rule only: never wake a sleeping cat.' },
+  { art: 'story-2', text: 'The cats sleep under the cushions. Open the safe ones. Let them sleep.' },
+  { art: 'story-3', text: 'Win stars, make every room lovely again, and find out who E was.' },
 ];
 
 export const UI = {
@@ -335,9 +337,9 @@ export const DAILY_NOTES = [
 ];
 
 export const SPECIAL_TEXT = {
-  heart: 'A heart-shaped board! Nothing hides under the wood.',
-  teacup: 'A teacup board! Nothing hides under the wood.',
-  cat: 'A cat-shaped board! Nothing hides under the wood.',
+  heart: 'A heart-shaped board! Only the cushions hide cats.',
+  teacup: 'A teacup board! Only the cushions hide cats.',
+  cat: 'A cat-shaped board! Only the cushions hide cats.',
   lantern: 'Lantern night! It’s dark, but the numbers still work.',
   catnap: 'Cat nap! Extra cats today, so you get 5 hearts.',
 };
@@ -352,8 +354,16 @@ if (L) {
   for (const [k, v] of Object.entries(L.friend || {})) FRIEND_LINES[k] = v;
   for (const [k, v] of Object.entries(L.perks || {})) if (FRIEND_PERKS[k]) FRIEND_PERKS[k].text = v;
   Object.assign(SPECIAL_TEXT, L.special || {});
-  (L.intro || []).forEach((text, i) => { if (INTRO[i]) INTRO[i].text = text; });
+  // The letter keeps its translation; the two new story lines come from texts-ux.js below.
+  if (L.intro?.[0]) INTRO[0].text = L.intro[0];
   (L.styles || []).forEach((name, i) => { if (STYLES[i]) STYLES[i].name = name; });
+}
+/* 4.0's words: the story, the tutorial and the clearer messages. */
+{
+  const { story: _s, ...en } = UX.en;
+  const { story, ...rest } = UX[getLang()] || {};
+  Object.assign(UI, en, rest);
+  (story || UX.en.story).forEach((text, i) => { if (i > 0 && INTRO[i]) INTRO[i].text = text; });
 }
 const S = STORY[getLang()];
 if (S) {

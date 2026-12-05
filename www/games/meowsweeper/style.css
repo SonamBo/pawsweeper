@@ -428,17 +428,45 @@
 .ms-paper small { font-size: 12px; font-weight: 800; color: #7a5a44; text-align: center; }
 .ms-paper p { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.5; font-style: italic; }
 
-.ms-introwrap { background: radial-gradient(ellipse at 50% 40%, #fdf0dc, #e9c79e); justify-content: center; }
-.ms-intro { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 420px; margin: 0 auto; width: 100%; }
-.ms-iframe { width: 100%; height: min(46vh, 380px); display: grid; place-items: center; }
-.ms-iart.letter { width: 72%; height: auto; transform: rotate(-4deg); filter: drop-shadow(0 10px 14px rgba(60, 30, 10, .35)); }
-.ms-iart.room { height: min(46vh, 380px); width: auto; aspect-ratio: 424 / 632; max-width: 100%; border-radius: 18px; border: 3px solid #8a5a3b; box-shadow: 0 4px 0 #a87648; }
-.ms-iart.cat { width: 64%; height: auto; }
-.ms-itext { margin: 0; padding: 14px 18px; background: #fff7ea; border: 2.5px solid #8a5a3b; border-radius: 18px; box-shadow: 0 3px 0 #c99a6e; font-size: 17px; font-weight: 800; line-height: 1.4; text-align: center; }
+/* The story opening (4.0): three full-screen pictures, a line of text in a band at the bottom. */
+.ms-storywrap { padding: 0; background: #1e130c; }
+.ms-story { position: absolute; inset: 0; overflow: hidden; cursor: pointer; }
+.ms-st-pics { position: absolute; inset: 0; }
+.ms-st-img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%;
+  opacity: 0; transition: opacity .7s ease; will-change: transform, opacity;
+}
+.ms-st-img.on { opacity: 1; animation: ms-drift 16s ease-out both; }
+@keyframes ms-drift { from { transform: scale(1.07) translateY(1.2%); } to { transform: scale(1) translateY(0); } }
+.ms-st-fade {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 44%; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(30, 18, 10, 0), rgba(30, 18, 10, .5) 32%, rgba(30, 18, 10, .9));
+}
+.ms-st-skip {
+  position: absolute; top: calc(12px + var(--safe-top)); right: 12px; z-index: 2;
+  padding: 8px 16px; border-radius: 999px; border: 1.5px solid rgba(255, 247, 234, .55);
+  background: rgba(30, 18, 10, .42); color: #fff7ea; font: 800 15px/1.1 var(--font);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
+.ms-st-band {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; margin: 0 auto; max-width: 520px;
+  padding: 0 20px calc(18px + var(--safe-bottom)); display: flex; flex-direction: column; align-items: center; gap: 12px;
+}
+.ms-st-text {
+  margin: 0; color: #fff7ea; font-size: 19px; font-weight: 800; line-height: 1.4; text-align: center;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, .7), 0 0 2px rgba(0, 0, 0, .6);
+}
+.ms-st-text.ms-hand { color: #fff7ea !important; font-size: 23px !important; line-height: 1.3 !important; }
+.ms-st-text.in { animation: ms-st-in .6s ease both; }
+@keyframes ms-st-in { from { opacity: 0; transform: translateY(8px); } }
+.ms-st-band .ms-idots i { background: rgba(255, 247, 234, .35); }
+.ms-st-band .ms-idots i.on { background: #fff7ea; }
+.ms-st-next { width: 100%; max-width: 360px; }
+@media (max-height: 600px) { .ms-st-text { font-size: 16px; } .ms-st-text.ms-hand { font-size: 19px !important; } .ms-st-band { gap: 8px; } }
+@media (prefers-reduced-motion: reduce) { .ms-st-img.on, .ms-st-text.in { animation: none; } }
 .ms-idots { display: flex; gap: 6px; }
 .ms-idots i { width: 9px; height: 9px; border-radius: 5px; background: #d9bfa0; }
 .ms-idots i.on { background: #8a4a1a; }
-.ms-intro .ms-mfoot { width: 100%; }
 
 /* ================================================================ *
  * 2.1: the board design, polish and the new screens
@@ -1401,3 +1429,100 @@ html:lang(de) .ms-tool-name, html:lang(fr) .ms-tool-name, html:lang(pt) .ms-tool
 .ms-sealed { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; font: 800 13px/1.3 var(--font); color: #6b4a35; }
 .ms-sealed img { width: 54px; height: auto; filter: grayscale(.3); }
 .ms-best .empty { font: 700 13px/1.3 var(--font); color: #8a6a4a; list-style: none; }
+
+/* ================================================================ *
+ * 4.0: the tutorial, first-time moments, clearer messages
+ * ================================================================ */
+
+/* Teaching marks, used by the tutorial and the first-time moments in play. */
+@keyframes ms-tglow { 0%, 100% { box-shadow: 0 0 0 3px #ffd34d, 0 0 12px 3px rgba(255, 196, 40, .75); } 50% { box-shadow: 0 0 0 5px #ffe48a, 0 0 22px 8px rgba(255, 196, 40, .9); } }
+.ms-tglow { position: relative; z-index: 3; animation: ms-tglow 1.1s ease-in-out infinite !important; }
+.ms-cell.ms-tglow { border-radius: calc(var(--cell) * .26); }
+.ms-tool.ms-tglow, .ms-modes button.ms-tglow { border-radius: 20px; }
+.ms-cell.ms-tfocus { z-index: 2; background: #fff2b8 !important; box-shadow: inset 0 0 0 3px #f2a91e !important; border-radius: calc(var(--cell) * .14); }
+.ms-cell.ms-tring.open { background: #fffbe2 !important; }
+.ms-cell.ms-tring { outline: 2px dashed #e0a52a; outline-offset: -3px; }
+.nudge { animation: ms-nudge .45s ease-out; }
+@keyframes ms-nudge { 0%, 100% { transform: none; } 30% { transform: scale(1.08); } 60% { transform: scale(.96); } }
+
+/* The tutorial overlay. */
+.ms-tutwrap { gap: 10px; align-items: stretch; }
+.ms-tuttop { position: relative; min-height: 40px; }
+.ms-tuttop .ms-mtitle b { font-size: 20px; }
+.ms-tutskip { top: 0; right: 0; background: rgba(255, 247, 234, .9); color: #6b4a35; border-color: #c99a6e; }
+.ms-tuthud { display: flex; align-items: center; justify-content: space-between; padding: 0 6px; }
+.ms-tuthud .ms-hearts { display: flex; gap: 2px; }
+.ms-tuthud .ms-heart { width: 26px; }
+.ms-left small { font-size: 12px; font-weight: 800; color: #8a6a55; margin-left: 1px; align-self: flex-end; padding-bottom: 3px; }
+.ms-tutsay { display: flex; align-items: flex-end; gap: 6px; min-height: 76px; }
+.ms-tutcat .ms-peekcat { width: 62px; height: auto; display: block; }
+.ms-tutsay p {
+  position: relative; flex: 1; margin: 0 0 8px; background: #fff; border: 2px solid #8a5a3b; border-radius: 14px;
+  padding: 9px 12px; font-size: 15.5px; font-weight: 800; line-height: 1.35; color: #3e2210;
+}
+.ms-tutsay p::before {
+  content: ""; position: absolute; left: -8px; bottom: 12px; width: 12px; height: 12px; background: #fff;
+  border-left: 2px solid #8a5a3b; border-bottom: 2px solid #8a5a3b; transform: rotate(45deg);
+}
+.ms-tutsay p.alert { color: #b3263f; }
+.ms-tutsay p.in { animation: ms-st-in .35s ease both; }
+.ms-tutstage { flex: 1 1 0; min-height: 0; display: grid; place-items: center; }
+.ms-tutboard { --mat: #e9c7a0; --mat-edge: #a8774c; }
+.ms-tutmodes { align-self: center; }
+.ms-tutfoot { display: flex; justify-content: center; min-height: 50px; }
+.ms-tutfoot[hidden] { display: flex; visibility: hidden; }
+.ms-tutfoot .ms-mbtn { max-width: 320px; }
+.ms-tutdone { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 20px; background: rgba(40, 22, 10, .5); opacity: 0; transition: opacity .3s; }
+.ms-tutdone.in { opacity: 1; }
+.ms-tutdonebox { gap: 10px; max-width: 380px; }
+.ms-tutdonebox h3 { margin: 0 0 4px; text-align: center; font-size: 24px; color: #3e2210; }
+.ms-paper p.ms-tutrow { display: flex; align-items: center; gap: 12px; font-style: normal; font-size: 15px; line-height: 1.35; font-weight: 800; }
+.ms-tutrow img { width: 34px; height: auto; flex: none; }
+
+/* The HUD: "6 left" under the cats, red when there are more paws than cats. */
+.ms-left.over b { color: #c9372f; }
+.ms-left.over small { color: #c9372f; }
+/* A heart just lost falls out of the row. */
+.ms-hearts i.drop .ms-heart { animation: ms-heartdrop 1s ease-out both; }
+@keyframes ms-heartdrop {
+  0% { transform: scale(1.5); filter: none; opacity: 1; }
+  35% { transform: scale(1.2) translateY(-6px) rotate(-12deg); filter: none; opacity: 1; }
+  100% { transform: none; }
+}
+/* The worn cat's guard: its face and how many saves are left this level. */
+.ms-hearts .ms-guard { display: inline-flex; align-items: center; gap: 1px; margin-left: 5px; padding: 1px 6px 1px 2px; border-radius: 14px; background: #fff7ea; border: 1.5px solid #8a5a3b; }
+.ms-guardcat { width: 24px; height: auto; display: block; }
+.ms-guard b { font: 900 13px/1 var(--font); color: #3e2210; }
+/* Aiming Whisker Scan or Catnip: the area shows before the second tap. */
+.ms-cell.aim { box-shadow: inset 0 0 0 3px rgba(64, 140, 225, .95) !important; }
+.ms-cell.aim.aim-c { box-shadow: inset 0 0 0 4px #2f7fd8, 0 0 10px rgba(64, 140, 225, .8) !important; z-index: 2; }
+/* Shaped boards: the squares outside the shape are just the mat, so the shape shows. */
+.ms-cell.wall.void { background: none !important; box-shadow: none !important; border: 0 !important; visibility: hidden; }
+/* The diary bounces on a few early levels while the Duchess's letter is unread. */
+.ms-diarybtn.pulse { animation: ms-nudge 1.4s ease-in-out 1s 3; }
+/* The star counter's badge: there is a star to spend. */
+.ms-starpill-dot { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 9px; background: #3f9a55; color: #fff; font: 900 15px/1 var(--font); }
+/* Costs say so. */
+.ms-cost-star small { font-size: 11px; font-weight: 800; margin: 0 1px 0 7px; opacity: .9; }
+/* The lobby: how close the next room is. */
+.ms-nextroom {
+  margin-top: 8px; padding: 4px 12px; border-radius: 999px; background: rgba(255, 247, 234, .92);
+  border: 1.5px solid #c99a6e; color: #6b4a35; font: 800 12.5px/1.25 var(--font); text-align: center; max-width: 92%;
+}
+.ms-tutstage { overflow: hidden; }
+.ms-paper p.ms-tutrow { font-family: var(--font); }
+.ms-st-band .ms-mbtn.ms-st-next { height: 52px; flex: none; font-size: 18px; }
+/* Compact guard badge: the cat's face with a small count, so the progress line keeps its room. */
+.ms-hearts .ms-guard { position: relative; margin-left: 4px; padding: 0; border: 0; background: none; }
+.ms-hearts .ms-guard .ms-guardcat { width: 24px; }
+.ms-hearts .ms-guard b {
+  position: absolute; right: -6px; bottom: -4px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px;
+  display: grid; place-items: center; background: #3f9a55; color: #fff; font: 900 10px/1 var(--font); border: 1.5px solid #fff7ea;
+}
+/* "8 / left" stacked, so the progress line keeps its width. */
+.ms-hud .ms-left { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 3px; row-gap: 0; }
+.ms-hud .ms-left .ms-sleepcat { grid-row: 1 / span 2; }
+.ms-hud .ms-left b { line-height: 1; align-self: end; }
+.ms-hud .ms-left small { grid-column: 2; align-self: start; padding: 0; margin: 0; font-size: 10px; line-height: 1.1; }
+/* Picture 1 keeps its left side on tall phones (the cats and the rose); the bookshelf on the right gives way. */
+.ms-st-img[data-k="0"] { object-position: 26% 30%; }
