@@ -5,8 +5,8 @@
 export default {
   "name": "Meowsweeper",
   "applicationId": "com.pixelartgames.meowsweeper",
-  "versionCode": 6,
-  "versionName": "4.0.0",
+  "versionCode": 7,
+  "versionName": "4.0.1",
   "privacyUrl": "https://pixelartgames000.github.io/meowsweeperprivacypolicy/",
   "contactEmail": "pixelartgames000@gmail.com",
   "shareText": "Tap, think, don't wake the cat 🐾 Meowsweeper",
