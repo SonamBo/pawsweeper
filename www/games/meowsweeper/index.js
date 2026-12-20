@@ -167,6 +167,7 @@ export default {
     let realLevel = 0;                  // the level in progress while an old one is replayed
     let adHearts = 0;                   // hearts from ads on this board
     let tutOpen = false;                // the tutorial is on screen
+    let hudRO = null;                   // re-fits the header when the counters beside the title change width
     let lesson = null;                  // a first-time moment: { id, text, cell, tool }
     let lessonTimer = null;
     let aimCell = -1;                   // Whisker Scan / Catnip: the spot shown, waiting for a second tap
@@ -332,6 +333,8 @@ export default {
         starPill.innerHTML = `<img src="${host.asset('img/star-seal.png')}" alt=""><b></b><i class="ms-starpill-dot" hidden>+</i>`;
         const coins = top.querySelector('.coins');
         if (coins?.nextSibling) top.insertBefore(starPill, coins.nextSibling); else top.appendChild(starPill);
+        hudRO?.observe(starPill);
+        if (coins) hudRO?.observe(coins);
         starPill.addEventListener('click', () => {
           if (busy || over || manor.isOpen()) return;
           host.sound('tap');
@@ -414,17 +417,21 @@ export default {
       const fin = isFin();
       badge.hidden = !spec.hard && !spec.special && !fin && mode !== 'daily';
       const bsym = mode === 'daily' ? 'img/icon-daily.png' : fin ? 'trophy' : spec.special ? SYM_OF[spec.special.shape || spec.special.type] : '';
-      const btext = mode === 'daily' ? UI.dailyShort : fin ? UI.finale : spec.hard ? t('hard') : UI.special;
+      const sp = spec.special && (spec.special.shape || spec.special.type);
+      const btext = mode === 'daily' ? UI.dailyShort : fin ? UI.finale : spec.hard ? t('hard') : (UI.badgeOf?.[sp] || UI.special);
       const bkey = `${bsym}|${btext}`;
-      if (badge.dataset.k !== bkey) { badge.dataset.k = bkey; badge.innerHTML = `${bsym ? `<img src="${bsym.startsWith('img/') ? host.asset(bsym) : symSrc(host, bsym)}" alt="">` : ''}${btext}`; }
+      if (badge.dataset.k !== bkey) { badge.dataset.k = bkey; badge.innerHTML = `${bsym ? `<img src="${bsym.startsWith('img/') ? host.asset(bsym) : symSrc(host, bsym)}" alt="">` : ''}<span class="ms-btext">${btext}</span>`; badge.title = btext; }
       badge.classList.toggle('sp', !!spec.special || mode === 'daily');
       badge.classList.toggle('fin', fin);
       const frac = board ? openCount() / Math.max(1, safeTotal()) : 0;
       $('[data-pfill]').style.width = `${(frac * 100).toFixed(1)}%`;
       const pt = $('[data-ptext]');
       pt.textContent = badge.hidden ? t('cushionsN', { a: openCount(), b: safeTotal() }) : `${openCount()} / ${safeTotal()}`;
-      // Too long beside the hearts (a narrow phone, a long language): just the numbers.
-      if (pt.scrollWidth > pt.clientWidth + 1) pt.textContent = `${openCount()} / ${safeTotal()}`;
+      // Too long beside the hearts (a narrow phone, a long language): just the numbers. The count never
+      // shrinks; a label beside it gives way first, down to its icon.
+      const ln = pt.parentElement;
+      if (ln.scrollWidth > ln.clientWidth) pt.textContent = `${openCount()} / ${safeTotal()}`;
+      fitBadge();
       const cl = catsLeft();
       $('[data-left]').innerHTML = `${SLEEP_IMG}<b>${cl < 0 ? `−${-cl}` : cl}</b><small>${UI.left}</small>`;
       $('[data-left]').classList.toggle('over', cl < 0);
@@ -480,18 +487,110 @@ export default {
       drawStarPill();
     }
 
-    function report() {
+    /** A board label that can't show whole shows its icon alone; one without an icon (Hard) steps aside. Never "…". */
+    function fitBadge() {
+      const badge = $('[data-badge]'), pt = $('[data-ptext]');
+      if (!badge || !pt) return;
+      badge.classList.remove('icononly', 'gone');
+      if (badge.hidden) return;
+      const bt = badge.querySelector('.ms-btext');
+      const line = pt.parentElement;
+      const tight = () => line.scrollWidth > line.clientWidth || badge.scrollWidth > badge.clientWidth || (bt && bt.offsetParent && bt.scrollWidth > bt.clientWidth);
+      if (tight()) badge.classList.add(badge.querySelector('img') ? 'icononly' : 'gone');
+      if (tight()) { badge.classList.remove('icononly'); badge.classList.add('gone'); }   // not even the icon fits: the count comes first
+    }
+    // Fit again once the game's font has loaded (it is wider than the fallback) and when the line changes size.
+    const refit = () => { if (board) { drawHud(); report(); } };
+    document.fonts?.ready?.then(refit);
+    document.fonts?.addEventListener?.('loadingdone', refit);
+    if (typeof ResizeObserver !== 'undefined') {
+      let rq = 0;
+      const ro = new ResizeObserver(() => { cancelAnimationFrame(rq); rq = requestAnimationFrame(() => { if (board) { drawHud(); report(); } }); });
+      ro.observe(root);
+      hudRO = ro;   // the star and coin counters join it when the star counter is made (setRoom)
+    }
+
+    /** The width of an element's text itself, measured on a hidden copy (a cut-off text can't measure itself). */
+    let measurer = null;
+    function textWidth(el) {
+      if (!measurer) {
+        measurer = document.createElement('span');
+        measurer.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;pointer-events:none';
+        document.body.appendChild(measurer);
+      }
+      const cs = getComputedStyle(el);
+      measurer.style.font = cs.font;
+      measurer.style.letterSpacing = cs.letterSpacing;
+      measurer.style.textTransform = cs.textTransform;
+      measurer.textContent = el.textContent;
+      return measurer.getBoundingClientRect().width;
+    }
+    /** Is the text wider than the box it sits in? (The box's own size can't say: it keeps a minimum width.) */
+    function textOver(el) {
+      const cs = getComputedStyle(el);
+      return textWidth(el) > el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 0.5;
+    }
+
+    /** The level title fitted to the header: "Level 105", then "Lv 105", then "105" on a narrow phone. */
+    let titleStep = 0;
+    function report(noSub = false) {
+      const titleEl = root.closest('.screen')?.querySelector('.level-title');
+      const titles = mode === 'daily' ? [UI.dailyShort] : [t('level', { n: level }), fmt(UI.levelShort, { n: level }), String(level)];
+      const send = (k) => sendProgress(titles[Math.min(k, titles.length - 1)], noSub);
+      send(0);
+      titleStep = 0;
+      if (!titleEl || !titleEl.clientWidth) return;
+      // Its room is up to the star counter, whatever the counts beside it (3-digit stars, 4-digit coins).
+      const pill = titleEl.parentElement?.querySelector('.ms-starpill');
+      const subEl = titleEl.parentElement?.querySelector('.bar-sub');
+      ['max-width', 'min-width', 'font-size', 'padding-left', 'padding-right'].forEach((k) => titleEl.style.removeProperty(k));
+      if (subEl) { ['max-width', 'font-size'].forEach((k) => subEl.style.removeProperty(k)); subEl.style.visibility = ''; }
+      let room = parseFloat(getComputedStyle(titleEl).maxWidth) || 9999;
+      if (pill?.offsetParent) room = Math.min(room, Math.floor(pill.getBoundingClientRect().left - titleEl.getBoundingClientRect().left - 6));
+      if (room > 30) titleEl.style.setProperty('max-width', `${room}px`, 'important');
+      // The room's name sits inside the same box: the box is at least as wide as that name needs (up to its room).
+      const subOn = !noSub && subEl && !subEl.hidden && subEl.offsetParent;
+      const SUB_PAD = 28;
+      if (subOn) {
+        const want = Math.min(room, Math.ceil(textWidth(subEl)) + SUB_PAD);
+        titleEl.style.setProperty('min-width', `${want}px`, 'important');
+      }
+      // Each form is tried a little smaller before the next, shorter one; the bare number may go smaller still. Never "…".
+      const over = () => textOver(titleEl);
+      for (titleStep = 0; titleStep < titles.length; titleStep += 1) {
+        if (titleStep) send(titleStep);
+        ['font-size', 'padding-left', 'padding-right'].forEach((k) => titleEl.style.removeProperty(k));
+        const last = titleStep === titles.length - 1;
+        let fs = parseFloat(getComputedStyle(titleEl).fontSize);
+        const floor = last ? 12 : fs - 2;
+        if (over() && last) { titleEl.style.setProperty('padding-left', '6px', 'important'); titleEl.style.setProperty('padding-right', '6px', 'important'); }
+        while (over() && fs > floor) { fs -= 0.5; titleEl.style.setProperty('font-size', `${fs}px`, 'important'); }
+        if (!over()) break;
+      }
+      // The room's name: as wide as its box allows, a little smaller when long (German's "Eingangshalle"), hidden as a last resort.
+      if (subOn) {
+        subEl.style.setProperty('max-width', `${Math.max(0, titleEl.offsetWidth - SUB_PAD)}px`, 'important');
+        let px = parseFloat(getComputedStyle(subEl).fontSize);
+        while (textOver(subEl) && px > 8.5) { px -= 0.5; subEl.style.setProperty('font-size', `${px}px`, 'important'); }
+        // Last resort: no room name at all, so the title sits centred in its box.
+        if (textOver(subEl)) report(true);   // fit again without it: the box's style changes
+      }
+    }
+    function sendProgress(title, noSub = false) {
       host.progress({
-        title: mode === 'daily' ? UI.dailyShort : t('level', { n: level }),
+        title,
         fraction: board ? openCount() / Math.max(1, safeTotal()) : 0,
         figure: board ? `${openCount()} / ${safeTotal()}` : '',
-        sub: mode === 'daily' ? niceDate() : roomName(manor.room()),
+        sub: noSub ? '' : mode === 'daily' ? niceDate() : roomName(manor.room()),
         level,
         summary: t('summary', { n: level, ch: roomName(manor.room()) }),
       });
     }
 
     function draw() {
+      // A lesson or a Hint that pointed at a square ends as soon as it stops being true, however that happened.
+      if (lesson?.still && lesson.cell !== undefined && !lesson.still(lesson.cell)) { lesson = null; clearTimeout(lessonTimer); }
+      if (hintCell >= 0 && (open[hintCell] || flag[hintCell] || woke[hintCell])) { hintCell = -1; proofCell = -1; }
       for (let i = 0; i < cells.length; i += 1) drawCell(i);
       drawHud();
       report();
@@ -583,22 +682,23 @@ export default {
     // Each shows only close to where its feature first turns up, so a player updating at level 60 isn't walked through them all.
     const near = (from, span = 6) => level >= from && level < from + span;
     const LESSONS = [
-      { id: 'mark', when: () => near(2, 5), find: () => ({ cell: provenCats()[0] }), text: () => UI.markHere },
+      { id: 'mark', when: () => near(2, 5), find: () => ({ cell: provenCats()[0] }), text: () => UI.markHere, still: (c) => !open[c] && !flag[c] && !woke[c] },
       { id: 'hint', when: () => near(UNLOCK.hint), find: () => ({ tool: 'hint' }), text: () => `${t('tipHint')} ${UI.toolHere}`, ttl: 10000 },
       { id: 'sniff', when: () => near(UNLOCK.sniff), find: () => ({ tool: 'sniff' }), text: () => t('tip6'), ttl: 10000 },
       { id: 'scan', when: () => near(UNLOCK.scan), find: () => ({ tool: 'scan' }), text: () => t('tip15'), ttl: 10000 },
       { id: 'catnip', when: () => near(UNLOCK.catnip), find: () => ({ tool: 'catnip' }), text: () => t('tip40'), ttl: 10000 },
       { id: 'box', when: () => near(UNLOCK.walls, 12) && spec.special?.type !== 'shape' && board.wall.some(Boolean), find: () => ({ cell: board.wall.findIndex(Boolean) }), text: () => UI.boxHere, ttl: 10000 },
-      { id: 'knot', when: () => near(UNLOCK.knots, 12) && knot.some(Boolean), find: () => ({ cell: knot.findIndex((k, i) => k && !open[i] && !flag[i]) }), text: () => UI.knotHere },
-      { id: 'chord', when: () => near(UNLOCK.chord, 10), find: () => ({ cell: chordReady() }), text: () => UI.chordHere },
+      { id: 'knot', when: () => near(UNLOCK.knots, 12) && knot.some(Boolean), find: () => ({ cell: knot.findIndex((k, i) => k && !open[i] && !flag[i]) }), text: () => UI.knotHere, still: (c) => knot[c] && !open[c] && !flag[c] },
+      { id: 'chord', when: () => near(UNLOCK.chord, 10), find: () => ({ cell: chordReady() }), text: () => UI.chordHere, still: (c) => chordOk(c) },
     ];
     /** An opened number whose cats are all marked, with cushions left to open around it. */
+    function chordOk(i) {
+      if (!open[i] || board.num[i] <= 0) return false;
+      const marked = board.nb[i].reduce((s, j) => s + (flag[j] || woke[j] ? 1 : 0), 0);
+      return marked === board.num[i] && board.nb[i].some((j) => !open[j] && !flag[j] && !woke[j] && !board.wall[j]);
+    }
     function chordReady() {
-      for (let i = 0; i < board.num.length; i += 1) {
-        if (!open[i] || board.num[i] <= 0) continue;
-        const marked = board.nb[i].reduce((s, j) => s + (flag[j] || woke[j] ? 1 : 0), 0);
-        if (marked === board.num[i] && board.nb[i].some((j) => !open[j] && !flag[j] && !woke[j] && !board.wall[j])) return i;
-      }
+      for (let i = 0; i < board.num.length; i += 1) if (chordOk(i)) return i;
       return -1;
     }
     function startLesson() {
@@ -608,12 +708,13 @@ export default {
         const f = L.find();
         if (f.cell === undefined && !f.tool) continue;
         if (f.cell !== undefined && (f.cell < 0 || !cells[f.cell])) continue;
-        lesson = { id: L.id, text: L.text(), ...f };
+        lesson = { id: L.id, text: L.text(), still: L.still, ...f };
         host.setFlag(`t_${L.id}`);
         host.track('lesson', { id: L.id, level });
         if (f.cell !== undefined) centerOn(f.cell);
         clearTimeout(lessonTimer);
-        if (L.ttl) lessonTimer = setTimeout(() => endLesson(L.id), L.ttl);
+        // A safety net: no lesson stays longer than 20 s, whatever happens on the board.
+        lessonTimer = setTimeout(() => endLesson(L.id), L.ttl || 20000);
         draw();
         return true;
       }
@@ -1357,7 +1458,7 @@ export default {
         watchCovers();
         restorePointers();
         roomShown = '';
-        if (board) { setRoom(); drawStarPill(); requestAnimationFrame(() => { if (board) drawHud(); }); }
+        if (board) { setRoom(); drawStarPill(); requestAnimationFrame(() => { if (board) { drawHud(); report(); } }); }
         const scr = root.closest('.screen');
         scr?.classList.remove('ms-enter'); void scr?.offsetWidth; scr?.classList.add('ms-enter');
         ambience(true);

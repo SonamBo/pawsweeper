@@ -1526,3 +1526,16 @@ html:lang(de) .ms-tool-name, html:lang(fr) .ms-tool-name, html:lang(pt) .ms-tool
 .ms-hud .ms-left small { grid-column: 2; align-self: start; padding: 0; margin: 0; font-size: 10px; line-height: 1.1; }
 /* Picture 1 keeps its left side on tall phones (the cats and the rose); the bookshelf on the right gives way. */
 .ms-st-img[data-k="0"] { object-position: 26% 30%; }
+
+/* 4.1: the cushion count never shrinks; a board label beside it gives way first, down to its icon. */
+.ms-ptext [data-ptext] { flex: none; overflow: visible; }
+.ms-ptext .ms-badge { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
+.ms-ptext .ms-badge .ms-btext { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ms-ptext .ms-badge.icononly { padding: 1px 4px; }
+.ms-ptext .ms-badge.icononly .ms-btext { display: none; }
+.ms-ptext .ms-badge.icononly img { margin: -3px; }
+@media (max-width: 340px) {
+  .screen:has(.ms-root) .hdr > .level-title { font-size: 15px; padding-left: 9px; padding-right: 9px; }
+  .screen:has(.ms-root) .hdr > .bar-sub { font-size: 10px; }
+}
+.ms-ptext .ms-badge.gone { display: none; }

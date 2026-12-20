@@ -6,6 +6,8 @@
 
 export const UX = {
   en: {
+    levelShort: 'Lv {n}',
+    badgeOf: { heart: 'Heart', teacup: 'Teacup', cat: 'Cat', lantern: 'Lantern', catnap: 'Cat nap' },
     story: [
       'My dear Caretaker, Whiskerwood Manor is yours to mend. One rule only: never wake a sleeping cat.',
       'The cats sleep under the cushions. Open the safe ones. Let them sleep.',
@@ -56,6 +58,8 @@ export const UX = {
     canDecorate: 'Stars to spend! Tap to decorate.',
   },
   es: {
+    levelShort: 'Nv. {n}',
+    badgeOf: { heart: 'Corazón', teacup: 'Taza', cat: 'Gato', lantern: 'Farol', catnap: 'Siesta' },
     story: [
       'Querida Cuidadora, la Mansión Whiskerwood es tuya para restaurar. Una sola regla: nunca despiertes a un gato dormido.',
       'Los gatos duermen bajo los cojines. Abre los seguros. Déjalos dormir.',
@@ -106,6 +110,8 @@ export const UX = {
     canDecorate: '¡Tienes estrellas! Toca para decorar.',
   },
   pt: {
+    levelShort: 'Nv. {n}',
+    badgeOf: { heart: 'Coração', teacup: 'Xícara', cat: 'Gato', lantern: 'Lanterna', catnap: 'Soneca' },
     story: [
       'Querida Zeladora, a Mansão Whiskerwood é sua para restaurar. Só uma regra: nunca acorde um gato dormindo.',
       'Os gatos dormem sob as almofadas. Abra as seguras. Deixe-os dormir.',
@@ -156,6 +162,8 @@ export const UX = {
     canDecorate: 'Você tem estrelas! Toque para decorar.',
   },
   hi: {
+    levelShort: 'लेवल {n}',
+    badgeOf: { heart: 'दिल', teacup: 'कप', cat: 'बिल्ली', lantern: 'लालटेन', catnap: 'झपकी' },
     story: [
       'प्रिय देखभालकर्ता, व्हिस्करवुड हवेली अब आपकी है, इसे सँवारिए। बस एक नियम: सोती बिल्ली को कभी मत जगाना।',
       'बिल्लियाँ गद्दियों के नीचे सोती हैं। सुरक्षित गद्दियाँ खोलो। उन्हें सोने दो।',
@@ -206,6 +214,8 @@ export const UX = {
     canDecorate: 'सितारे हैं! सजाने के लिए टैप करो।',
   },
   de: {
+    levelShort: 'Lv. {n}',
+    badgeOf: { heart: 'Herz', teacup: 'Tasse', cat: 'Katze', lantern: 'Laterne', catnap: 'Nickerchen' },
     story: [
       'Liebe Hüterin, lieber Hüter, Whiskerwood Manor gehört nun dir. Nur eine Regel: Weck niemals eine schlafende Katze.',
       'Die Katzen schlafen unter den Kissen. Öffne die sicheren. Lass sie schlafen.',
@@ -256,6 +266,8 @@ export const UX = {
     canDecorate: 'Sterne übrig! Tippe zum Dekorieren.',
   },
   fr: {
+    levelShort: 'Niv. {n}',
+    badgeOf: { heart: 'Cœur', teacup: 'Tasse', cat: 'Chat', lantern: 'Lanterne', catnap: 'Sieste' },
     story: [
       'Chère gardienne, cher gardien, le manoir Whiskerwood est à vous de restaurer. Une seule règle : ne réveillez jamais un chat endormi.',
       'Les chats dorment sous les coussins. Ouvre les coussins sûrs. Laisse-les dormir.',
